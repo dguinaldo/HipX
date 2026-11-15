@@ -1,0 +1,567 @@
+<title>Balade en Clairière</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout : un seul écran. Le paysage peint occupe tout ; les panneaux flottent dessus comme des écriteaux de sentier. */
+:root{
+  color-scheme: dark;
+  --ink:#16241c;          /* sous-bois profond */
+  --panel:rgba(20,34,26,.86);
+  --line:rgba(244,239,226,.18);
+  --paper:#f4efe2;        /* écorce de bouleau */
+  --muted:#b9c4b4;
+  --moss:#7fb45e;
+  --butter:#f2c94c;       /* bouton d'or */
+  --chestnut:#a85a32;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--ink);color:var(--paper);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
+#app{position:relative;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--butter);outline-offset:2px}
+
+/* HUD */
+.hud{position:absolute;top:0;left:0;right:0;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.hud>*{pointer-events:auto}
+.plate{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;backdrop-filter:blur(6px)}
+.trail{min-width:0;flex:1 1 220px;max-width:380px}
+.trail b{font-family:var(--display);font-weight:700;font-size:15px;display:block}
+.bar{position:relative;height:6px;border-radius:3px;background:rgba(244,239,226,.2);margin-top:8px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--butter);width:0}
+.bar span{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--moss)}
+.bar span.seen{background:var(--moss)}
+.tally{display:flex;gap:14px;align-items:center;font-variant-numeric:tabular-nums}
+.tally small{color:var(--muted);display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.tally strong{font-family:var(--display);font-size:17px}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.ghost:hover{background:rgba(244,239,226,.1)}
+
+/* Commandes */
+.controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
+  padding-block:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.controls>*{pointer-events:auto}
+.pad{display:flex;gap:10px;align-items:center}
+.key{width:58px;height:58px;border-radius:50%;background:var(--panel);border:1px solid var(--line);font-size:22px;line-height:1;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.key:active{background:var(--moss);color:var(--ink)}
+.key.jump{width:72px;height:72px;background:var(--butter);color:var(--ink);border-color:transparent;font-family:var(--display);font-weight:700;font-size:14px}
+.gait{display:flex;gap:2px;padding:4px;font-size:13px}
+.gait span{padding:4px 10px;border-radius:7px;color:var(--muted)}
+.gait span.on{background:var(--paper);color:var(--ink);font-weight:600}
+
+.toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-8px);max-width:min(440px,calc(100% - 32px));text-align:center;
+  background:var(--paper);color:var(--ink);padding:9px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Panneaux */
+.overlay{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:stretch;overflow-y:auto;
+  padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sheet{width:min(430px,100%);margin-block:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:18px}
+.sheet h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,6vw,40px);line-height:1;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.sheet h1 em{font-style:normal;color:var(--butter)}
+.sheet p{margin:0;color:var(--muted)}
+.label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.rides{display:flex;flex-direction:column;gap:8px}
+.ride{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;text-align:left;background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ride i{width:34px;height:34px;border-radius:50%;display:block}
+.ride b{font-family:var(--display);font-weight:700;font-size:16px;display:block}
+.ride small{color:var(--muted)}
+.ride .best{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ride[aria-pressed="true"]{border-color:var(--butter);background:rgba(242,201,76,.1)}
+.coats{display:flex;gap:10px;flex-wrap:wrap}
+.coat{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 6px;font-size:13px}
+.coat i{width:22px;height:22px;border-radius:50%;display:block;border:2px solid rgba(0,0,0,.25)}
+.coat[aria-pressed="true"]{border-color:var(--butter);background:rgba(242,201,76,.1)}
+.go{background:var(--butter);color:var(--ink);border:0;border-radius:10px;padding:13px 18px;font-family:var(--display);font-weight:700;font-size:17px}
+.go:hover{filter:brightness(1.06)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .go,.row .ghost{flex:1 1 150px;padding-block:12px;font-size:15px}
+.help{font-size:13px}
+kbd{font-family:var(--body);font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--paper)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{border:1px solid var(--line);border-radius:10px;padding:10px}
+.stats strong{font-family:var(--display);font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.stats small{color:var(--muted);font-size:12px}
+.book{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.book li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.book li span:last-child{color:var(--muted);font-size:13px}
+.book li.ok span:last-child{color:var(--moss);font-weight:600}
+@media (max-width:520px){.pad{display:grid;grid-template-columns:auto auto;justify-content:start}.gait{grid-column:1/-1;grid-row:1;justify-self:start}.hint-keys{display:none}.sheet{padding:18px}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<div id="app">
+  <canvas id="c" aria-label="Paysage de clairière avec un cheval et son cavalier"></canvas>
+
+  <div class="hud" id="hud" hidden>
+    <div class="plate trail">
+      <b id="hudName">Clairière</b>
+      <div class="bar" id="bar"><i id="barFill"></i></div>
+    </div>
+    <div class="plate tally">
+      <div><small>Pommes</small><strong id="hudApples">0/0</strong></div>
+      <div><small>Carnet</small><strong id="hudBook">0/5</strong></div>
+      <button class="ghost" id="btnSound" aria-pressed="true">Son : oui</button>
+      <button class="ghost" id="btnQuit">Rentrer</button>
+    </div>
+  </div>
+
+  <div class="controls" id="controls" hidden>
+    <div class="pad">
+      <button class="key" id="btnSlow" aria-label="Ralentir">◀</button>
+      <button class="key" id="btnFast" aria-label="Accélérer">▶</button>
+      <div class="plate gait" id="gait"><span>Arrêt</span><span class="on">Pas</span><span>Trot</span><span>Galop</span></div>
+    </div>
+    <button class="key jump" id="btnJump">Saut</button>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="overlay" id="menu">
+    <div class="sheet">
+      <h1>Balade en <em>Clairière</em></h1>
+      <p>Choisissez un sentier, sellez votre cheval et partez. Au galop, on file entre les arbres. Au pas, les animaux des clairières se laissent observer.</p>
+      <div>
+        <p class="label">Le sentier</p>
+        <div class="rides" id="rides"></div>
+      </div>
+      <div>
+        <p class="label">La robe du cheval</p>
+        <div class="coats" id="coats"></div>
+      </div>
+      <button class="go" id="btnGo">Partir en balade</button>
+      <p class="help hint-keys"><kbd>→</kbd> accélérer &nbsp; <kbd>←</kbd> ralentir &nbsp; <kbd>Espace</kbd> sauter les troncs et cueillir les pommes</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="end" hidden>
+    <div class="sheet">
+      <p class="label" id="endRide">Balade terminée</p>
+      <h1 id="endTitle">Retour au paddock</h1>
+      <p id="endLine"></p>
+      <div class="stats">
+        <div><strong id="stApples">0</strong><small>pommes cueillies</small></div>
+        <div><strong id="stLogs">0</strong><small>troncs franchis</small></div>
+        <div><strong id="stTime">0:00</strong><small>en selle</small></div>
+      </div>
+      <div>
+        <p class="label">Carnet de balade</p>
+        <ul class="book" id="book"></ul>
+      </div>
+      <div class="row">
+        <button class="go" id="btnAgain">Refaire ce sentier</button>
+        <button class="ghost" id="btnMenu">Autre sentier</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+
+/* ---------- Données ---------- */
+const RIDES = [
+  { id:'bouleaux', name:'Clairière des Bouleaux', when:'Matin de brume',
+    sky:['#bcd8de','#f6edd0'], sun:[.74,.30,'#fff7d6'], haze:'#cfe0d4', hill:'#9dbdac',
+    ground:'#86b561', ground2:'#5c8f47', path:'#cdb98c', shade:'24,58,46', mist:.45,
+    trees:['birch','birch','birch','oak'],
+    pal:{trunk:'#5b4634', bark:'#f1ede2', mark:'#3a3a36', leaf:'#6fa24e', leaf2:'#a9c95a'},
+    flowers:['#ffffff','#f6d94c','#eaa3c6'], fly:'butterfly',
+    finds:[['deer','Biche',1],['pond','Étang aux nénuphars',0],['mushrooms','Rond de sorcières',0],['hare','Lièvre',1],['stone','Pierre moussue',0]] },
+  { id:'fougeres', name:'Clairière aux Fougères', when:'Plein après-midi',
+    sky:['#7fbbe6','#d9efe9'], sun:[.2,.16,'#ffffff'], haze:'#b4d6cf', hill:'#79ab8c',
+    ground:'#6fae4a', ground2:'#3f7d3a', path:'#c2a877', shade:'14,48,30', mist:.12,
+    trees:['oak','oak','birch','fir'],
+    pal:{trunk:'#4d3a2a', bark:'#e9e4d6', mark:'#3a3a36', leaf:'#3f8742', leaf2:'#74b04c'},
+    flowers:['#f25f5c','#ffe066','#ffffff','#9b8cf0'], fly:'butterfly',
+    finds:[['fox','Renard',1],['owl','Chouette hulotte',0],['pond','Mare aux libellules',0],['stag','Chevreuil',1],['mushrooms','Coin à cèpes',0]] },
+  { id:'sapins', name:'Clairière des Sapins', when:'Crépuscule doré',
+    sky:['#4b4a7a','#f3a25f'], sun:[.5,.56,'#ffd9a0'], haze:'#b98a86', hill:'#6c5f7d',
+    ground:'#6f8f4a', ground2:'#34583a', path:'#b99468', shade:'28,22,52', mist:.25,
+    trees:['fir','fir','fir','oak'],
+    pal:{trunk:'#3c2c24', bark:'#d8cfc4', mark:'#2d2a2a', leaf:'#2f6145', leaf2:'#5a8a4e'},
+    flowers:['#f6c453','#f7efe0','#d98ad0'], fly:'firefly',
+    finds:[['owl','Hibou moyen-duc',0],['fox','Renard',1],['stone','Vieux cairn',0],['stag','Cerf',1],['pond','Mare aux lucioles',0]] },
+];
+const COATS = [
+  { name:'Bai',     body:'#8a4a26', far:'#6d3a1e', leg:'#2a1c16', mane:'#1e1512', muzzle:'#3a2218' },
+  { name:'Alezan',  body:'#b5652e', far:'#93501f', leg:'#b5652e', mane:'#d99a55', muzzle:'#8a4a22' },
+  { name:'Gris pommelé', body:'#c9cbc8', far:'#a4a7a5', leg:'#8f9391', mane:'#f2f2ee', muzzle:'#6f7372' },
+  { name:'Noir',    body:'#2b2927', far:'#1c1b1a', leg:'#2b2927', mane:'#121110', muzzle:'#1a1918' },
+];
+const SPEEDS = [0,110,230,420], GAITS = ['Arrêt','Pas','Trot','Galop'];
+const C0 = 2000, GAP = 2800, HW = 650, NCL = 5;
+const END = C0 + (NCL-1)*GAP + HW + 700;
+
+/* ---------- État ---------- */
+const S = { mode:'menu', ride:RIDES[0], coat:COATS[0], cam:C0-1000, speed:110, level:1, y:0, vy:0, phase:0,
+            apples:[], logs:[], finds:[], got:0, cleared:0, time:0, t:0, endT:0, beat:0, sound:true, hinted:{} };
+let W=0, H=0, s=1, groundY=0, horizonY=0, dpr=1;
+
+const h = (i,seed) => { const x = Math.sin(i*127.1 + seed*311.7)*43758.5453; return x - Math.floor(x); };
+const rgb = c => { const n = parseInt(c.slice(1),16); return [n>>16, n>>8&255, n&255]; };
+const mix = (a,b,t) => { const A=rgb(a), B=rgb(b); return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'; };
+const HX = () => (W/s)*0.3;
+const horseX = () => S.cam + HX();
+
+function openness(x){
+  let k = Math.round((x-C0)/GAP);
+  if (S.mode !== 'menu') k = Math.max(0, Math.min(NCL-1, k));
+  const d = Math.abs(x-(C0+k*GAP))/HW;
+  if (d >= 1) return 0; if (d <= .6) return 1;
+  const t = 1-(d-.6)/.4; return t*t*(3-2*t);
+}
+
+/* ---------- Palettes par profondeur ---------- */
+let PAL = {};
+function buildPal(){
+  const r = S.ride, mk = t => { const o={}; for (const k in r.pal) o[k] = mix(r.pal[k], r.haze, t); return o; };
+  PAL = { near:mk(0), mid:mk(.42), far:mk(.74) };
+}
+
+/* ---------- Dessin : arbres ---------- */
+function circ(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+function ell(x,y,rx,ry,rot){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot||0,0,7); ctx.fill(); }
+function drawTree(type, r, p){
+  if (type === 'oak'){
+    ctx.fillStyle = p.trunk; ctx.beginPath(); ctx.moveTo(-15,0); ctx.lineTo(-9,-180); ctx.lineTo(9,-180); ctx.lineTo(15,0); ctx.fill();
+    ctx.fillStyle = p.leaf; circ(0,-255,92); circ(-72,-205,68); circ(72,-210,70); circ(-34,-300,62); circ(42,-305,58);
+    ctx.fillStyle = p.leaf2; circ(-24,-290,40); circ(50,-250,34); circ(-78,-222,30);
+  } else if (type === 'birch'){
+    ctx.fillStyle = p.bark; ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(-4,-340); ctx.lineTo(4,-340); ctx.lineTo(7,0); ctx.fill();
+    ctx.fillStyle = p.mark; for (let i=0;i<6;i++){ const y=-30-i*46-r*20; ctx.fillRect(i%2?-6:1, y, 5, 3); }
+    ctx.fillStyle = p.leaf; ell(0,-335,58,44); ell(-44,-285,48,34); ell(46,-292,50,36); ell(-20,-232,38,24); ell(30,-228,34,22);
+    ctx.fillStyle = p.leaf2; ell(-12,-350,30,20); ell(52,-300,24,16); ell(-50,-292,22,14);
+  } else {
+    ctx.fillStyle = p.trunk; ctx.fillRect(-8,-60,16,60);
+    for (let i=0;i<5;i++){
+      const by=-40-i*68, hw=98-i*17;
+      ctx.fillStyle = p.leaf; ctx.beginPath(); ctx.moveTo(-hw,by); ctx.lineTo(0,by-118); ctx.lineTo(hw,by); ctx.fill();
+      ctx.fillStyle = p.leaf2; ctx.beginPath(); ctx.moveTo(hw*.15,by); ctx.lineTo(0,by-118); ctx.lineTo(hw,by); ctx.fill();
+    }
+  }
+}
+function treeLayer(p, spacing, baseY, sc, pal, cut, seed){
+  const hx = HX(), x0 = S.cam*p, types = S.ride.trees;
+  const m = 320*sc, i0 = Math.floor((x0-m)/spacing)-1, i1 = Math.ceil((x0+W/s+m)/spacing);
+  for (let i=i0;i<=i1;i++){
+    const xl = (i + h(i,seed)*.7)*spacing;
+    if (openness((xl-hx)/p+hx) > cut) continue;
+    const k = s*sc*(.8+h(i,seed+1)*.45);
+    ctx.save(); ctx.translate((xl-x0)*s, baseY); ctx.scale(h(i,seed+2)>.5?k:-k, k);
+    drawTree(types[Math.floor(h(i,seed+3)*types.length)], h(i,seed+4), pal); ctx.restore();
+  }
+}
+
+/* ---------- Dessin : découvertes ---------- */
+function quad(body, o){ // quadrupède tourné vers la gauche
+  ctx.strokeStyle = body; ctx.lineCap='round'; ctx.lineWidth = o.lw;
+  for (const lx of [-o.len*.7,-o.len*.5,o.len*.5,o.len*.7]){ ctx.beginPath(); ctx.moveTo(lx,-o.h); ctx.lineTo(lx+(lx<0?-2:2),0); ctx.stroke(); }
+  ctx.fillStyle = body; ell(0,-o.h,o.len,o.th);
+  ctx.beginPath(); ctx.moveTo(-o.len*.9,-o.h-o.th*.4); ctx.lineTo(-o.len-o.nx,-o.h-o.ny); ctx.lineTo(-o.len-o.nx+o.lw*2.2,-o.h-o.ny+2); ctx.lineTo(-o.len*.55,-o.h+o.th*.5); ctx.fill();
+  ell(-o.len-o.nx-o.hd*.5,-o.h-o.ny-1,o.hd,o.hd*.6,.25);
+  ctx.beginPath(); ctx.moveTo(-o.len-o.nx+2,-o.h-o.ny-3); ctx.lineTo(-o.len-o.nx+o.ear*.5,-o.h-o.ny-o.ear); ctx.lineTo(-o.len-o.nx+o.ear*.8,-o.h-o.ny-2); ctx.fill();
+  ctx.fillStyle = '#1b1512'; circ(-o.len-o.nx-o.hd*.5,-o.h-o.ny-2,1.6);
+}
+function drawFind(f){
+  const t = f.type;
+  if (t==='deer' || t==='stag'){
+    quad('#b07b4c',{h:52,len:34,th:15,lw:5,nx:6,ny:38,hd:11,ear:12});
+    ctx.fillStyle='#f4ead8'; ell(32,-54,7,9);
+    if (t==='stag'){ ctx.strokeStyle='#e6d6b8'; ctx.lineWidth=2.5; ctx.beginPath();
+      ctx.moveTo(-40,-96); ctx.lineTo(-34,-124); ctx.lineTo(-44,-136); ctx.moveTo(-34,-124); ctx.lineTo(-24,-138); ctx.moveTo(-36,-112); ctx.lineTo(-48,-120); ctx.stroke(); }
+  } else if (t==='fox'){
+    quad('#d9742b',{h:24,len:24,th:9,lw:4,nx:4,ny:12,hd:9,ear:10});
+    ctx.fillStyle='#d9742b'; ell(36,-26,18,7,-.3); ctx.fillStyle='#fff6ea'; ell(50,-31,6,5,-.3);
+  } else if (t==='hare'){
+    ctx.fillStyle='#b59a78'; ell(0,-14,17,12); ell(-12,-30,9,8);
+    ell(-11,-48,3.5,14,.1); ell(-5,-47,3.5,13,.3); ctx.fillStyle='#fff'; circ(16,-10,5); ctx.fillStyle='#1b1512'; circ(-15,-31,1.5);
+  } else if (t==='owl'){
+    ctx.fillStyle='#5a4533'; ctx.beginPath(); ctx.moveTo(-26,0); ctx.lineTo(-20,-58); ctx.lineTo(20,-62); ctx.lineTo(26,0); ctx.fill();
+    ctx.fillStyle='#8a6d4c'; ell(0,-60,20,5);
+    ctx.fillStyle='#9a7a56'; ell(0,-86,15,24); ctx.fillStyle='#d9c3a0'; ell(0,-80,10,14);
+    ctx.fillStyle='#9a7a56'; ctx.beginPath(); ctx.moveTo(-13,-104); ctx.lineTo(-10,-116); ctx.lineTo(-4,-106); ctx.moveTo(13,-104); ctx.lineTo(10,-116); ctx.lineTo(4,-106); ctx.fill();
+    ctx.fillStyle='#f2c94c'; circ(-5,-96,4.5); circ(5,-96,4.5); ctx.fillStyle='#1b1512'; circ(-5,-96,2); circ(5,-96,2);
+  } else if (t==='mushrooms'){
+    for (let i=0;i<8;i++){ const a=i/8*6.283, x=Math.cos(a)*62, y=Math.sin(a)*12-4, k=.8+h(i,9)*.6;
+      ctx.fillStyle='#f3ead6'; ctx.fillRect(x-2*k,y-12*k,4*k,12*k);
+      ctx.fillStyle = S.ride.id==='fougeres' ? '#8a5a32' : '#c9412f'; ctx.beginPath(); ctx.ellipse(x,y-12*k,9*k,6*k,0,Math.PI,0); ctx.fill(); }
+  } else if (t==='stone'){
+    ctx.fillStyle='#8d9391'; ctx.beginPath(); ctx.moveTo(-52,0); ctx.lineTo(-40,-42); ctx.lineTo(-8,-62); ctx.lineTo(34,-50); ctx.lineTo(54,0); ctx.fill();
+    ctx.fillStyle='#a9afac'; ctx.beginPath(); ctx.moveTo(-8,-62); ctx.lineTo(34,-50); ctx.lineTo(18,-20); ctx.lineTo(-14,-28); ctx.fill();
+    if (S.ride.id==='sapins'){ ctx.fillStyle='#9aa09d'; ell(8,-70,22,10); ell(6,-86,15,8); ell(8,-99,9,6); }
+    else { ctx.fillStyle='#5f9a44'; ctx.beginPath(); ctx.moveTo(-42,-38); ctx.lineTo(-8,-62); ctx.lineTo(22,-54); ctx.lineTo(-10,-48); ctx.fill(); }
+  } else { // pond
+    ctx.fillStyle='#3f7fa0'; ell(0,-6,150,20); ctx.fillStyle='rgba(255,255,255,.35)'; ell(-30,-10,70,5);
+    ctx.fillStyle='#4f9a4a'; ell(50,-4,14,4); ell(-80,-2,11,3.5); ell(10,2,12,3.5);
+    ctx.fillStyle='#f7d7e6'; circ(52,-6,3.5);
+    ctx.strokeStyle='#3f6f38'; ctx.lineWidth=3; for (let i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(110+i*9,-4); ctx.lineTo(114+i*9+Math.sin(S.t+i)*3,-52-i%2*14); ctx.stroke(); }
+    if (S.ride.id==='sapins'){ ctx.fillStyle='#ffe98a'; for (let i=0;i<6;i++) circ(-90+i*36+Math.sin(S.t*.8+i*2)*14,-40-Math.cos(S.t+i)*16,2.4); }
+  }
+}
+
+/* ---------- Dessin : cheval ---------- */
+function drawLeg(hx,hy,ph,front,col,air,amp){
+  let a,b;
+  if (air){ a = front?1.0:-.85; b = front?-.5:-.5; }
+  else { a = Math.sin(ph)*amp; b = a - Math.max(0,Math.cos(ph))*(front?1.15:.8)*amp*1.6; }
+  const kx=hx+Math.sin(a)*38, ky=hy+Math.cos(a)*38, fx=kx+Math.sin(b)*34, fy=ky+Math.cos(b)*34;
+  ctx.lineCap='round'; ctx.strokeStyle=col; ctx.lineWidth=12; ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(kx,ky); ctx.stroke();
+  ctx.strokeStyle=S.coat.leg===S.coat.body?col:S.coat.leg; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(kx,ky); ctx.lineTo(fx,fy); ctx.stroke();
+  ctx.fillStyle='#1a1512'; ctx.fillRect(fx-5,fy-2,11,6);
+}
+function drawHorse(){
+  const c=S.coat, sp=S.speed, air=S.y>0, P=Math.PI, ph=S.phase;
+  const g = sp<170?0: sp<320?1:2, k=Math.min(1,sp/80), amp=[.36,.5,.78][g]*k;
+  const o = [[0,P/2,P,P*1.5],[0,P,P,0],[0,2.4,.7,3.1]][g]; // post. gauche, ant. gauche, post. droit, ant. droit
+  const bob = air?0:(g===0?Math.sin(ph*2)*1.5: g===1?-Math.abs(Math.sin(ph))*5: Math.sin(ph)*5)*k;
+  // ombre
+  ctx.fillStyle='rgba(0,0,0,'+(.22-Math.min(.14,S.y/700))+')'; ell(0,4,70-S.y*.15,8);
+  ctx.save(); ctx.translate(0,-S.y+bob);
+  ctx.translate(0,-90); ctx.rotate(air?-S.vy*.0005:(g===2?Math.sin(ph+1)*.05:0)); ctx.translate(0,90);
+  drawLeg(-40,-74,ph+o[2],false,c.far,air,amp); drawLeg(38,-74,ph+o[3],true,c.far,air,amp);
+  // queue
+  ctx.strokeStyle=c.mane; ctx.lineWidth=10; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(-56,-106);
+  ctx.quadraticCurveTo(-84-sp*.05,-104+Math.sin(ph)*4,-86-sp*.07,-58-sp*.05+Math.sin(ph+1)*5); ctx.stroke();
+  // corps, encolure, tête
+  ctx.fillStyle=c.body; ell(0,-96,60,30); ell(-34,-98,30,29); ell(34,-98,28,30);
+  ctx.beginPath(); ctx.moveTo(26,-120); ctx.lineTo(60,-174); ctx.lineTo(82,-162); ctx.lineTo(56,-84); ctx.fill();
+  ctx.save(); ctx.translate(70,-168); ctx.rotate(.55);
+  ell(14,0,24,11); ctx.fillStyle=c.muzzle; ell(33,1,8,8);
+  ctx.fillStyle=c.body; ctx.beginPath(); ctx.moveTo(-6,-8); ctx.lineTo(-2,-24); ctx.lineTo(5,-9); ctx.fill();
+  ctx.fillStyle='#120e0c'; circ(10,-3,2.4); ctx.restore();
+  drawLeg(-44,-74,ph+o[0],false,c.body,air,amp); drawLeg(34,-74,ph+o[1],true,c.body,air,amp);
+  // crinière
+  ctx.fillStyle=c.mane; ctx.beginPath(); ctx.moveTo(24,-120); ctx.lineTo(58,-178);
+  ctx.lineTo(66,-176); ctx.quadraticCurveTo(44-sp*.02,-146+Math.sin(ph)*3,36-sp*.03,-116); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(60,-178); ctx.lineTo(78,-170); ctx.lineTo(72,-180); ctx.fill();
+  // selle + cavalier
+  ctx.fillStyle='#f4efe2'; ctx.fillRect(-22,-124,38,8);
+  ctx.fillStyle='#4a2c1c'; ell(-4,-126,20,6);
+  const rb = air?-4:(g===1?Math.abs(Math.sin(ph))*-5:0);
+  ctx.strokeStyle='#e9e2cf'; ctx.lineWidth=9; ctx.beginPath(); ctx.moveTo(-4,-128+rb); ctx.lineTo(12,-112); ctx.stroke();
+  ctx.strokeStyle='#1c1a18'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(12,-112); ctx.lineTo(8,-84); ctx.stroke();
+  ctx.strokeStyle='#b8442f'; ctx.lineWidth=14; ctx.beginPath(); ctx.moveTo(-4,-134+rb); ctx.lineTo(1,-160+rb); ctx.stroke();
+  ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(0,-158+rb); ctx.lineTo(14,-142+rb); ctx.lineTo(28,-136+rb); ctx.stroke();
+  ctx.strokeStyle='#2a1c14'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(28,-136+rb); ctx.lineTo(94,-152); ctx.stroke();
+  ctx.fillStyle='#e8b996'; circ(3,-174+rb,8.5);
+  ctx.fillStyle='#1c1a18'; ctx.beginPath(); ctx.arc(3,-176+rb,9.5,P,0); ctx.fill(); ctx.fillRect(3,-178+rb,13,3);
+  ctx.restore();
+}
+
+/* ---------- Rendu ---------- */
+function atWorld(x, y, sc, fn){ ctx.save(); ctx.translate((x-S.cam)*s, y); ctx.scale(s*sc, s*sc); fn(); ctx.restore(); }
+function flowers(front){
+  const r=S.ride, sp=22, i0=Math.floor(S.cam/sp)-2, i1=Math.ceil((S.cam+W/s)/sp)+2;
+  for (let i=i0;i<=i1;i++){
+    const row=h(i,31); if ((row>.45)!==front) continue;
+    const x=(i+h(i,32))*sp, o=openness(x), sx=(x-S.cam)*s;
+    const y = front ? groundY+(24+h(i,33)*Math.min(140,(H-groundY)/s-30))*s : groundY-(18+h(i,33)*56)*s;
+    const k = (front?1.1:.7)*s;
+    ctx.strokeStyle = front?r.ground2:mix(r.ground2,r.ground,.4); ctx.lineWidth=1.6*k; ctx.beginPath();
+    ctx.moveTo(sx-4*k,y); ctx.lineTo(sx-6*k,y-11*k); ctx.moveTo(sx,y); ctx.lineTo(sx,y-14*k); ctx.moveTo(sx+4*k,y); ctx.lineTo(sx+7*k,y-10*k); ctx.stroke();
+    if (h(i,34) < o*.75){
+      const sway=Math.sin(S.t*1.5+i)*1.5*k; ctx.beginPath(); ctx.moveTo(sx+9*k,y); ctx.lineTo(sx+9*k+sway,y-18*k); ctx.stroke();
+      ctx.fillStyle=r.flowers[Math.floor(h(i,35)*r.flowers.length)]; circ(sx+9*k+sway,y-19*k,3.6*k);
+      ctx.fillStyle='#e9b22e'; circ(sx+9*k+sway,y-19*k,1.3*k);
+    }
+  }
+}
+function render(){
+  const r=S.ride, hx=HX(), hxW=horseX(), o=openness(hxW);
+  // ciel
+  let g=ctx.createLinearGradient(0,0,0,horizonY); g.addColorStop(0,r.sky[0]); g.addColorStop(1,r.sky[1]);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  const sx=W*r.sun[0], sy=horizonY*r.sun[1]*1.6, rad=Math.max(W,H)*.5;
+  g=ctx.createRadialGradient(sx,sy,0,sx,sy,rad); g.addColorStop(0,r.sun[2]); g.addColorStop(.06,r.sun[2]); g.addColorStop(.08,'rgba(255,245,210,.45)'); g.addColorStop(1,'rgba(255,245,210,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // collines
+  for (let L=0;L<2;L++){
+    const p=.05+L*.07, c0=S.cam*p; ctx.fillStyle=mix(r.hill,r.haze,.5-L*.4); ctx.beginPath(); ctx.moveTo(0,H);
+    for (let x=0;x<=W+20;x+=20){ const wx=x/s+c0; ctx.lineTo(x, horizonY-(70-L*25+45*Math.sin(wx*.0021+L*2)+22*Math.sin(wx*.0057+1+L))*s); }
+    ctx.lineTo(W,H); ctx.fill();
+  }
+  treeLayer(.25, 70, horizonY+2, .46, PAL.far, 2, 11);
+  // brume
+  g=ctx.createLinearGradient(0,horizonY-150*s,0,horizonY+30*s); g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(1,'rgba(255,255,255,'+r.mist+')');
+  ctx.fillStyle=g; ctx.fillRect(0,horizonY-150*s,W,180*s);
+  // sol
+  g=ctx.createLinearGradient(0,horizonY,0,H); g.addColorStop(0,mix(r.ground,r.haze,.35)); g.addColorStop(.35,r.ground); g.addColorStop(1,r.ground2);
+  ctx.fillStyle=g; ctx.fillRect(0,horizonY,W,H-horizonY);
+  treeLayer(.55, 120, horizonY+24*s, .72, PAL.mid, .5, 23);
+  flowers(false);
+  treeLayer(1, 170, groundY-30*s, 1, PAL.near, .12, 37);
+  // découvertes
+  if (S.mode!=='menu') for (const f of S.finds){
+    if (f.alpha<=0 || Math.abs(f.x+f.fx-hxW)>W/s+300) continue;
+    ctx.globalAlpha=f.alpha; atWorld(f.x+f.fx, groundY-42*s, .92, ()=>{ if (f.fx) ctx.scale(-1,1); drawFind(f); }); ctx.globalAlpha=1;
+    if (!f.done && !f.fled && f.t>0){ const px=(f.x-S.cam)*s, py=groundY-190*s;
+      ctx.lineWidth=5*s; ctx.strokeStyle='rgba(20,34,26,.5)'; ctx.beginPath(); ctx.arc(px,py,16*s,0,7); ctx.stroke();
+      ctx.strokeStyle='#f2c94c'; ctx.beginPath(); ctx.arc(px,py,16*s,-Math.PI/2,-Math.PI/2+6.283*Math.min(1,f.t/1.6)); ctx.stroke(); }
+  }
+  // arrivée
+  if (S.mode!=='menu') atWorld(END+90, groundY-22*s, 1, ()=>{
+    ctx.fillStyle='#6b4a30'; ctx.fillRect(-150,-70,10,70); ctx.fillRect(0,-150,12,150); ctx.fillRect(150,-70,10,70);
+    ctx.fillRect(-150,-62,310,8); ctx.fillRect(-150,-36,310,8);
+    ctx.fillStyle='#f4efe2'; ctx.fillRect(-64,-150,140,40); ctx.fillStyle='#16241c'; ctx.font='700 22px "Bricolage Grotesque",sans-serif'; ctx.textAlign='center'; ctx.fillText('PADDOCK',6,-122);
+  });
+  // sentier
+  ctx.fillStyle=r.path; ctx.globalAlpha=.9; ctx.fillRect(0,groundY-12*s,W,30*s); ctx.globalAlpha=1;
+  ctx.fillStyle=mix(r.path,'#000000',.18);
+  { const sp=46, i0=Math.floor(S.cam/sp)-1, i1=Math.ceil((S.cam+W/s)/sp)+1;
+    for (let i=i0;i<=i1;i++) ell(((i+h(i,51))*sp-S.cam)*s, groundY-8*s+h(i,52)*22*s, (3+h(i,53)*5)*s, 2*s); }
+  // troncs et pommes
+  for (const L of S.logs) atWorld(L.x, groundY+6*s, 1, ()=>{
+    ctx.fillStyle='#6a4a31'; ctx.fillRect(-34,-30,68,30); ctx.fillStyle='#57391f'; ctx.fillRect(-34,-10,68,10);
+    ctx.fillStyle='#d9b98a'; ell(34,-15,8,15); ctx.strokeStyle='#a98455'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(34,-15,4,8,0,0,7); ctx.stroke();
+    ctx.fillStyle='#6fa24e'; ell(-12,-30,16,4); });
+  for (const A of S.apples) atWorld(A.x, groundY, 1, ()=>{
+    ctx.strokeStyle=PAL.near.trunk; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(-120,-420); ctx.quadraticCurveTo(-50,-300,6,-262); ctx.stroke();
+    ctx.fillStyle=PAL.near.leaf; ell(-34,-300,26,12,.6); ell(-4,-272,22,10,.5); ctx.fillStyle=PAL.near.leaf2; ell(-60,-330,22,10,.7);
+    if (!A.got){ ctx.strokeStyle='#3a2a1c'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(4,-262); ctx.lineTo(4,-250); ctx.stroke();
+      ctx.fillStyle='#d6342c'; circ(4,-238,12); ctx.fillStyle='rgba(255,255,255,.5)'; circ(0,-243,3.5); } });
+  // cheval
+  ctx.save(); ctx.translate(hx*s, groundY+4*s); ctx.scale(s,s); drawHorse(); ctx.restore();
+  flowers(true);
+  // sous-bois / lumière de clairière
+  ctx.fillStyle='rgba('+r.shade+','+(.34*(1-o))+')'; ctx.fillRect(0,0,W,H);
+  if (o>0){ ctx.fillStyle='rgba(255,246,205,'+(.07*o)+')';
+    for (let i=0;i<4;i++){ const bx=W*(.15+i*.24)+Math.sin(S.t*.2+i)*20; ctx.beginPath(); ctx.moveTo(bx,0); ctx.lineTo(bx+70*s,0); ctx.lineTo(bx-110*s,H); ctx.lineTo(bx-260*s,H); ctx.fill(); } }
+  // papillons / lucioles
+  { const sp=260, i0=Math.floor(S.cam/sp)-1, i1=Math.ceil((S.cam+W/s)/sp)+1;
+    for (let i=i0;i<=i1;i++){ const x=(i+h(i,61))*sp; if (openness(x)<.5) continue;
+      const px=(x-S.cam+Math.sin(S.t*.7+i*3)*50)*s, py=groundY-(70+h(i,62)*150+Math.sin(S.t*1.6+i)*24)*s;
+      if (r.fly==='firefly'){ ctx.fillStyle='rgba(255,233,138,'+(.5+.5*Math.sin(S.t*3+i))+')'; circ(px,py,3*s); ctx.fillStyle='rgba(255,233,138,.15)'; circ(px,py,10*s); }
+      else { const fl=Math.abs(Math.sin(S.t*11+i))*7*s+1; ctx.fillStyle=r.flowers[i%r.flowers.length&0x7fffffff]||'#fff';
+        ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px-fl,py-6*s); ctx.lineTo(px-fl,py+5*s); ctx.fill(); ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px+fl,py-6*s); ctx.lineTo(px+fl,py+5*s); ctx.fill(); } } }
+  // pollen
+  ctx.fillStyle='rgba(255,250,225,.5)';
+  for (let i=0;i<26;i++){ const px=((h(i,71)*W - S.cam*s*.3 + S.t*8*(.5+h(i,72)))%W+W)%W, py=h(i,73)*groundY+Math.sin(S.t*.6+i)*14; circ(px,py,(1+h(i,74)*1.6)); }
+}
+
+/* ---------- Sons ---------- */
+let AC=null, noise=null;
+function audio(){ if (AC) return; try{ AC=new (window.AudioContext||window.webkitAudioContext)();
+  noise=AC.createBuffer(1,AC.sampleRate*.08,AC.sampleRate); const d=noise.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3); }catch(e){ AC=null; } }
+function tap(vol,freq){ if (!AC||!S.sound) return; const n=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+  n.buffer=noise; f.type='bandpass'; f.frequency.value=freq; f.Q.value=1.2; g.gain.value=vol; n.connect(f); f.connect(g); g.connect(AC.destination); n.start(); }
+function chime(){ if (!AC||!S.sound) return; const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime;
+  o.type='sine'; o.frequency.setValueAtTime(660,t); o.frequency.setValueAtTime(990,t+.09); g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.35);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+.36); }
+
+/* ---------- Logique ---------- */
+let toastT=0;
+function toast(msg, ms){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'), ms||2600); }
+function setLevel(l){ if (S.mode!=='ride') return; S.level=Math.max(0,Math.min(3,l)); [...$('gait').children].forEach((e,i)=>e.classList.toggle('on',i===S.level)); }
+function jump(){ if (S.mode==='ride' && S.y===0){ S.vy=540; S.y=.01; tap(.25,300); } }
+
+function startRide(){
+  audio(); if (AC && AC.state==='suspended') AC.resume();
+  const r=S.ride; S.mode='ride'; S.apples=[]; S.logs=[]; S.got=0; S.cleared=0; S.time=0; S.endT=0; S.y=0; S.vy=0; S.speed=0; S.hinted={};
+  S.finds=r.finds.map((f,k)=>({type:f[0],name:f[1],shy:!!f[2],x:C0+k*GAP+140,t:0,done:false,fled:false,fx:0,alpha:1}));
+  S.apples.push({x:800,got:false}); S.logs.push({x:1100,done:false});
+  for (let k=0;k<NCL-1;k++){ const a=C0+k*GAP+HW+160, len=GAP-2*HW-320;
+    S.apples.push({x:a+len*.08,got:false},{x:a+len*.58,got:false}); S.logs.push({x:a+len*.33,done:false},{x:a+len*.85,done:false}); }
+  S.cam=200-HX(); setLevel(1);
+  $('menu').hidden=true; $('end').hidden=true; $('hud').hidden=false; $('controls').hidden=false;
+  $('hudName').textContent=r.name;
+  const bar=$('bar'); bar.querySelectorAll('span').forEach(e=>e.remove());
+  S.finds.forEach(f=>{ const d=document.createElement('span'); d.style.left=(f.x/END*100)+'%'; f.dot=d; bar.appendChild(d); });
+  hud(); toast('Suivez le sentier. Passez au pas dans les clairières pour observer.', 4200);
+}
+function hud(){ $('hudApples').textContent=S.got+'/'+S.apples.length; $('hudBook').textContent=S.finds.filter(f=>f.done).length+'/'+S.finds.length; }
+function best(id,v){ try{ const k='balade-'+id; if (v===undefined) return +localStorage.getItem(k)||0; if (v>best(id)) localStorage.setItem(k,v); }catch(e){} return 0; }
+
+function finish(){
+  S.mode='end'; const n=S.finds.filter(f=>f.done).length; best(S.ride.id,n);
+  $('hud').hidden=true; $('controls').hidden=true;
+  $('endRide').textContent=S.ride.name+' · '+S.ride.when;
+  $('endLine').textContent = n===S.finds.length ? 'Carnet complet. Rien ne vous a échappé dans ces clairières.'
+    : n>=3 ? 'Belle sortie. Quelques habitants des clairières restent à découvrir.' : 'Une balade vive. Au pas, les clairières en montrent davantage.';
+  $('stApples').textContent=S.got+'/'+S.apples.length; $('stLogs').textContent=S.cleared+'/'+S.logs.length;
+  const t=Math.round(S.time); $('stTime').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  $('book').innerHTML=''; S.finds.forEach(f=>{ const li=document.createElement('li'); if (f.done) li.className='ok';
+    li.innerHTML='<span></span><span></span>'; li.children[0].textContent=f.name; li.children[1].textContent=f.done?'observé':f.fled?'enfui':'manqué'; $('book').appendChild(li); });
+  $('end').hidden=false; buildMenu();
+}
+function toMenu(){ S.mode='menu'; S.level=1; S.y=0; S.vy=0; S.cam=C0-1000; $('end').hidden=true; $('hud').hidden=true; $('controls').hidden=true; $('menu').hidden=false; buildMenu(); }
+
+function update(dt){
+  S.t+=dt;
+  const target = S.mode==='end'?0:SPEEDS[S.level];
+  S.speed += (target-S.speed)*Math.min(1,dt*2.4);
+  S.cam += S.speed*dt;
+  const stride = S.speed<170?150: S.speed<320?210:340;
+  S.phase += dt*6.283*S.speed/stride;
+  if (S.y>0){ S.vy-=1500*dt; S.y+=S.vy*dt; if (S.y<=0){ S.y=0; S.vy=0; tap(.35,220); } }
+  else if (S.speed>30){ const beats=S.speed<170?4:S.speed<320?2:3, b=Math.floor(S.phase/6.283*beats); if (b!==S.beat){ S.beat=b; tap(.1+S.speed/2500, 500+h(b,3)*250); } }
+  if (S.mode!=='ride') return;
+  S.time+=dt; const x=horseX();
+  for (const L of S.logs){ if (L.done) continue;
+    if (Math.abs(x-L.x)<36 && S.y<16){ L.done=true; S.speed*=.35; setLevel(1); toast('Le cheval enjambe le tronc et repasse au pas.'); }
+    else if (x>L.x+40){ L.done=true; S.cleared++; } }
+  for (const A of S.apples) if (!A.got && Math.abs(x-A.x)<44 && S.y>32){ A.got=true; S.got++; chime(); hud(); }
+  for (const f of S.finds){
+    if (f.fled){ f.fx+=520*dt; f.alpha=Math.max(0,f.alpha-dt*.9); continue; }
+    if (f.done) continue; const d=Math.abs(x-f.x);
+    if (d<340){
+      if (f.shy && S.speed>300){ f.fled=true; toast('Trop vite. '+f.name+' : parti dans les fourrés.'); continue; }
+      if (S.speed<=140 || (!f.shy && S.speed<=250)){ f.t+=dt; if (f.t>=1.6){ f.done=true; f.dot.classList.add('seen'); chime(); hud(); toast('Dans le carnet : '+f.name); } }
+      else if (!S.hinted[f.x] && d<300){ S.hinted[f.x]=1; toast('Quelque chose bouge. Passez au pas pour observer.'); }
+    }
+  }
+  $('barFill').style.width=Math.min(100,x/END*100)+'%';
+  if (x>=END) finish();
+}
+
+/* ---------- Menu ---------- */
+function buildMenu(){
+  const R=$('rides'), Cc=$('coats'); R.innerHTML=''; Cc.innerHTML='';
+  RIDES.forEach(r=>{ const b=document.createElement('button'); b.className='ride'; b.id='ride-'+r.id; b.setAttribute('aria-pressed', r===S.ride);
+    b.innerHTML='<i></i><span><b></b><small></small></span><span class="best"></span>';
+    b.querySelector('i').style.background='linear-gradient('+r.sky[0]+' 0 45%,'+r.pal.leaf+' 45% 70%,'+r.ground+' 70%)';
+    b.querySelector('b').textContent=r.name; b.querySelector('small').textContent=r.when;
+    const n=best(r.id); b.querySelector('.best').textContent=n?'Carnet '+n+'/'+r.finds.length:'';
+    b.onclick=()=>{ S.ride=r; buildPal(); buildMenu(); }; R.appendChild(b); });
+  COATS.forEach((c,i)=>{ const b=document.createElement('button'); b.className='coat'; b.id='coat-'+i; b.setAttribute('aria-pressed', c===S.coat);
+    b.innerHTML='<i></i><span></span>'; b.querySelector('i').style.background=c.body; b.querySelector('span').textContent=c.name;
+    b.onclick=()=>{ S.coat=c; buildMenu(); }; Cc.appendChild(b); });
+}
+
+/* ---------- Entrées ---------- */
+$('btnGo').onclick=startRide; $('btnAgain').onclick=startRide; $('btnMenu').onclick=toMenu; $('btnQuit').onclick=toMenu;
+$('btnFast').onclick=()=>setLevel(S.level+1); $('btnSlow').onclick=()=>setLevel(S.level-1);
+$('btnJump').addEventListener('pointerdown',e=>{ e.preventDefault(); jump(); });
+$('btnSound').onclick=()=>{ S.sound=!S.sound; $('btnSound').textContent='Son : '+(S.sound?'oui':'non'); $('btnSound').setAttribute('aria-pressed',S.sound); };
+addEventListener('keydown',e=>{
+  if (e.repeat) return; const k=e.key.toLowerCase();
+  if (S.mode==='ride'){
+    if (k==='arrowright'||k==='d'){ setLevel(S.level+1); e.preventDefault(); }
+    else if (k==='arrowleft'||k==='q'||k==='a'){ setLevel(S.level-1); e.preventDefault(); }
+    else if (k===' '||k==='arrowup'||k==='z'||k==='w'){ jump(); e.preventDefault(); }
+  } else if (k==='enter' && document.activeElement.tagName!=='BUTTON'){ startRide(); }
+});
+
+/* ---------- Boucle ---------- */
+function resize(){
+  const b=cv.getBoundingClientRect(); dpr=Math.min(2,window.devicePixelRatio||1); W=b.width; H=b.height;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  s=Math.max(.35,Math.min(H/620, W/640)); groundY=H-Math.max(130*s,150); horizonY=groundY-95*s;
+}
+addEventListener('resize',resize);
+let last=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000||0); last=t;
+  if (W>0){ update(dt); ctx.setTransform(dpr,0,0,dpr,0,0); render(); }
+  requestAnimationFrame(frame);
+}
+buildPal(); buildMenu(); resize(); requestAnimationFrame(frame);
+})();
+</script>
