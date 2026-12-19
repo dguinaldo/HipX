@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Écurie de la Clairière</string>
+    <string name="title_activity_main">Écurie de la Clairière</string>
+    <string name="package_name">ch.hipx.ecurie</string>
+    <string name="custom_url_scheme">ch.hipx.ecurie</string>
+</resources>

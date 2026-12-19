@@ -1,0 +1,67 @@
+name: APK tablette Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-tablette/**'
+      - '.github/workflows/android-tablette.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-tablette
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-tablette
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: android-tablette/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Dépendances et copie du jeu dans le projet Android
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Construction de l'APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../ecurie-clairiere-tablette.apk
+
+      - name: APK en pièce jointe du workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecurie-clairiere-tablette
+          path: android-tablette/ecurie-clairiere-tablette.apk
+
+      - name: APK en téléchargement direct (version « tablette »)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tablette
+          name: Écurie de la Clairière · tablette Android
+          prerelease: true
+          make_latest: false
+          files: android-tablette/ecurie-clairiere-tablette.apk
+          body: |
+            APK de test (signé avec une clé de débogage) généré depuis le commit ${{ github.sha }}.
+            Sur la tablette : ouvrir ce lien dans Chrome, télécharger l'APK, puis autoriser l'installation d'applications de cette source.

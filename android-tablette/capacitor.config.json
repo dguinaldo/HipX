@@ -1,0 +1,11 @@
+{
+  "appId": "ch.hipx.ecurie",
+  "appName": "Écurie de la Clairière",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#16241c",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

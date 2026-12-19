@@ -1,0 +1,18 @@
+{
+  "name": "ecurie-clairiere-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Écurie de la Clairière, version tablette Android (Capacitor)",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/app": "6.0.2",
+    "@capacitor/core": "6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1"
+  }
+}
